@@ -1,14 +1,14 @@
 package gows
 
 import (
-	"fmt"
+	"sync"
+	"time"
+
 	"github.com/devlikeapro/gows/storage"
 	"github.com/devlikeapro/gows/storage/helpers"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
-	"sync"
-	"time"
 )
 
 const refreshInterval = 24 * time.Hour
@@ -91,12 +91,13 @@ func (g *GroupCacheStorage) fetchGroupsUnlocked() error {
 	// Upsert first, remove stale groups after - a failed refresh must not wipe the cache
 	fetched := make(map[types.JID]bool, len(groups))
 	for _, group := range groups {
+		// Still fetched - keep the stored copy even if this upsert fails
+		fetched[group.JID] = true
 		err = g.UpsertOneGroup(group)
 		if err != nil {
-			// Don't mark the cache as fresh, otherwise a partial result is pinned for refreshInterval
-			return fmt.Errorf("upserting group %s: %w", group.JID, err)
+			// One bad row must not fail the whole refresh
+			g.log.Warnf("Error upserting group %s: %v", group.JID, err)
 		}
-		fetched[group.JID] = true
 	}
 	for _, group := range existing {
 		if fetched[group.JID] {

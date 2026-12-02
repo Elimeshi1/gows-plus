@@ -14,7 +14,7 @@ require (
 	github.com/h2non/bimg v1.1.9
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/jmoiron/sqlx v1.4.0
-	github.com/mattn/go-sqlite3 v1.14.52
+	github.com/mattn/go-sqlite3 v1.14.53
 	github.com/stretchr/testify v1.12.1
 	github.com/u2takey/ffmpeg-go v0.5.0
 	go.mau.fi/whatsmeow v0.0.0-20260721154117-8b4a8ba0d318 // find "replace" for the project below with a fork project
@@ -27,7 +27,7 @@ require (
 	github.com/gogo/protobuf v1.3.2
 	github.com/jellydator/ttlcache/v3 v3.4.1
 	github.com/samber/lo v1.53.0
-	go.mau.fi/util v0.11.0
+	go.mau.fi/util v0.11.1
 )
 
 require (
@@ -44,23 +44,22 @@ require (
 	github.com/lib/pq v1.10.9 // indirect
 	github.com/mattn/go-colorable v0.1.15 // indirect
 	github.com/mattn/go-isatty v0.0.23 // indirect
-	github.com/petermattis/goid v0.0.0-20260918085751-abfca077860b // indirect
+	github.com/petermattis/goid v0.0.0-20261109124353-7cfa343ad0ab // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/u2takey/go-utils v0.3.1 // indirect
 	github.com/vektah/gqlparser/v2 v2.5.36 // indirect
-	go.mau.fi/libsignal v0.2.2 // indirect
+	go.mau.fi/libsignal v0.2.3 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
 	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1 // indirect
 )
 
 // [WAHA] whatsmeow carries our patches (no-op PN->LID migration skip,
-// PreDecryptIgnore hook, grouped-receipt message id); track the Elimeshi1 fork,
-// which is devlikeapro fork-main-2026-10-13 (the 49d95f13bf4a pin v1.0.49 requires)
-// plus those patches.
-replace go.mau.fi/whatsmeow => github.com/Elimeshi1/whatsmeow v0.0.0-20261028102531-9826b4ab8544 // branch: fork-main-2026-10-13
+// PreDecryptIgnore hook); track the Elimeshi1 fork, which is devlikeapro
+// fork-main-2026-11-24 (the 0ceff98a675e pin upstream requires) plus those patches.
+replace go.mau.fi/whatsmeow => github.com/Elimeshi1/whatsmeow v0.0.0-20261202080614-2be88f0132e0 // branch: fork-main-2026-11-24

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/samber/lo"
-	"github.com/samber/lo/mutable"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
 )
 
 // [WAHA] Defaults tuned for large status@broadcast audiences (#2080 / #2096).
@@ -74,14 +74,21 @@ func (gows *GoWS) SendStatusMessage(ctx context.Context, to types.JID, msg *waE2
 		if err != nil {
 			return nil, err
 		}
-		// so we have ownId first
-		mutable.Reverse(allParticipants)
 	}
 
-	// Filter out only the right participants
-	validParticipants := lo.Filter(allParticipants, func(p types.JID, _ int) bool {
+	pns := lo.Filter(allParticipants, func(p types.JID, _ int) bool {
 		return p.Server == types.DefaultUserServer
 	})
+	lids, err := gows.Store.LIDs.GetManyLIDsForPNs(ctx, lo.Map(pns, func(p types.JID, _ int) types.JID {
+		return p.ToNonAD()
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get LIDs for status participants: %w", err)
+	}
+	validParticipants := statusRecipients(allParticipants, lids, gows.Store.GetJID(), gows.Store.GetLID())
+	if len(validParticipants) == 0 {
+		return nil, errors.New("no status recipients")
+	}
 
 	// [WAHA] Always batch by the configured size (statusParticipantsBatchSize,
 	// from WAHA_GOWS_STATUS_PARTICIPANTS_BATCH_SIZE, default 5000), regardless of
@@ -110,11 +117,16 @@ func (gows *GoWS) SendStatusMessage(ctx context.Context, to types.JID, msg *waE2
 	failedBatches := make([]int, 0)
 	failedParticipants := make([]types.JID, 0)
 	ignored := len(allParticipants) - len(validParticipants)
+	lidCount := lo.CountBy(validParticipants, func(p types.JID) bool {
+		return p.Server == types.HiddenUserServer
+	})
 	gows.Log.Infof(
-		"Sending status message (%s) in %d batches - %d participants in total, %d per batch, %d ignored (timeout=%s, delay=%s, retries=%d)",
+		"Sending status message (%s) in %d batches - %d participants in total (%d lid, %d pn), %d per batch, %d ignored (timeout=%s, delay=%s, retries=%d)",
 		extra.ID,
 		len(batches),
 		len(validParticipants),
+		lidCount,
+		len(validParticipants)-lidCount,
 		participantsBatchSize,
 		ignored,
 		batchTimeout,
@@ -232,4 +244,49 @@ func pow3(n int) int {
 		r *= 3
 	}
 	return r
+}
+
+// statusRecipients builds the status fanout list: user JIDs as LIDs when the mapping is known,
+// own account first (so own devices are always in the first batch), no duplicates.
+func statusRecipients(participants []types.JID, lids map[types.JID]types.JID, ownPN, ownLID types.JID) []types.JID {
+	own := ownLID.ToNonAD()
+	if own.IsEmpty() {
+		own = ownPN.ToNonAD()
+	}
+	if own.IsEmpty() {
+		return nil
+	}
+	isOwn := func(jid types.JID) bool {
+		return jid.User == ownPN.User || jid.User == ownLID.User
+	}
+
+	result := []types.JID{own}
+	seen := map[types.JID]bool{own: true}
+	for _, p := range participants {
+		jid := p.ToNonAD()
+		if jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer {
+			continue
+		}
+		if lid, ok := lids[jid]; ok && !lid.IsEmpty() {
+			jid = lid.ToNonAD()
+		}
+		if isOwn(jid) || seen[jid] {
+			continue
+		}
+		seen[jid] = true
+		result = append(result, jid)
+	}
+	return result
+}
+
+// PopulateContextInfoWithReshareStatus sets whether contacts can reshare the status
+func (gows *GoWS) PopulateContextInfoWithReshareStatus(info *waE2E.ContextInfo, canBeReshared bool) *waE2E.ContextInfo {
+	if info == nil {
+		info = &waE2E.ContextInfo{}
+	}
+	if info.FeatureEligibilities == nil {
+		info.FeatureEligibilities = &waE2E.ContextInfo_FeatureEligibilities{}
+	}
+	info.FeatureEligibilities.CanBeReshared = proto.Bool(canBeReshared)
+	return info
 }
